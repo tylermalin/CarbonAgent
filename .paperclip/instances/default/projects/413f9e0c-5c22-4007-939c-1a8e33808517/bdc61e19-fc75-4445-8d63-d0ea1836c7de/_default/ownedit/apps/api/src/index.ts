@@ -1,9 +1,11 @@
 import Fastify from "fastify";
 import cors from "@fastify/cors";
 import helmet from "@fastify/helmet";
+import jwt from "@fastify/jwt";
 import { healthRoutes } from "./routes/health";
 import { authRoutes } from "./routes/auth";
 import { creatorRoutes } from "./routes/creators";
+import { audienceRoutes } from "./routes/audience";
 
 const app = Fastify({
   logger: {
@@ -15,20 +17,50 @@ const app = Fastify({
   },
 });
 
+// Extend FastifyInstance with authenticate decorator type
+declare module "fastify" {
+  interface FastifyInstance {
+    authenticate: (request: FastifyRequest, reply: FastifyReply) => Promise<void>;
+  }
+}
+
 async function bootstrap() {
-  // Plugins
+  // ── Security plugins ──────────────────────────────────────────────────────
   await app.register(helmet);
   await app.register(cors, {
     origin: process.env.CORS_ORIGIN ?? "http://localhost:3000",
     credentials: true,
   });
 
-  // Routes
+  // ── JWT ───────────────────────────────────────────────────────────────────
+  const jwtSecret = process.env.JWT_SECRET;
+  if (!jwtSecret || jwtSecret === "change-me-in-production") {
+    if (process.env.NODE_ENV === "production") {
+      throw new Error("JWT_SECRET must be set to a strong secret in production.");
+    }
+    app.log.warn("JWT_SECRET is not set or is using the default value. This is insecure for production.");
+  }
+
+  await app.register(jwt, {
+    secret: jwtSecret ?? "dev-jwt-secret-do-not-use-in-production",
+  });
+
+  // Decorate app with authenticate hook for protected routes
+  app.decorate("authenticate", async function (request, reply) {
+    try {
+      await request.jwtVerify();
+    } catch (err) {
+      reply.status(401).send({ error: "UNAUTHORIZED", message: "Missing or invalid access token." });
+    }
+  });
+
+  // ── Routes ────────────────────────────────────────────────────────────────
   await app.register(healthRoutes, { prefix: "/health" });
   await app.register(authRoutes, { prefix: "/api/auth" });
   await app.register(creatorRoutes, { prefix: "/api/creators" });
+  await app.register(audienceRoutes, { prefix: "/api/audience" });
 
-  // Start
+  // ── Start ─────────────────────────────────────────────────────────────────
   const port = Number(process.env.API_PORT ?? 4000);
   const host = process.env.API_HOST ?? "0.0.0.0";
 
