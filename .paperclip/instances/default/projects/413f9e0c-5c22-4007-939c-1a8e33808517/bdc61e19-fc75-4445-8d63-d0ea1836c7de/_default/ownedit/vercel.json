@@ -1,6 +1,6 @@
 {
-  "installCommand": "cd ../.. && npx pnpm@9 install",
-  "buildCommand": "cd ../.. && npx pnpm@9 -F @ownedit/web build",
+  "installCommand": "npm install --global pnpm@9 && cd ../.. && pnpm install --frozen-lockfile",
+  "buildCommand": "cd ../.. && pnpm -F @ownedit/web build",
   "outputDirectory": ".next",
   "framework": "nextjs"
 }
