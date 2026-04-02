@@ -10,6 +10,7 @@ import { monetizationRoutes } from "./routes/monetization";
 import { webhookRoutes } from "./routes/webhooks";
 import { contentRoutes } from "./routes/content";
 import { web3Routes } from "./routes/web3";
+import { waitlistRoutes } from "./routes/waitlist";
 
 const app = Fastify({
   logger: {
@@ -67,6 +68,7 @@ async function bootstrap() {
   await app.register(webhookRoutes, { prefix: "/api/webhooks" });
   await app.register(contentRoutes, { prefix: "/api/content" });
   await app.register(web3Routes, { prefix: "/api/web3" });
+  await app.register(waitlistRoutes, { prefix: "/api/waitlist" });
 
   // ── Start ─────────────────────────────────────────────────────────────────
   const port = Number(process.env.API_PORT ?? 4000);

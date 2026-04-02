@@ -372,6 +372,35 @@ model NftMembershipPass {
   @@index([contractAddress])
 }
 
+// ─── Waitlist ─────────────────────────────────────────────────────────────────
+
+/// Pre-launch waitlist entry with viral referral tracking.
+model WaitlistEntry {
+  id           String       @id @default(cuid())
+  email        String       @unique
+  firstName    String?
+  referralCode String       @unique  // the code this person shares
+  referredBy   String?               // referralCode of the person who referred them
+  position     Int?                  // assigned position in the queue
+  tier         WaitlistTier @default(general)
+  confirmedAt  DateTime?
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  referrer    WaitlistEntry?  @relation("WaitlistReferrals", fields: [referredBy], references: [referralCode])
+  referrals   WaitlistEntry[] @relation("WaitlistReferrals")
+
+  @@index([referralCode])
+  @@index([referredBy])
+  @@index([email])
+}
+
+enum WaitlistTier {
+  general          // 0–2 referrals — standard early access
+  early_beta       // 3–6 referrals — beta program
+  founding_creator // 7+ referrals — founding creator badge + perks
+}
+
 /// On-chain attestation records for creator credentials (e.g. EAS attestations).
 model CreatorAttestation {
   id              String    @id @default(cuid())
