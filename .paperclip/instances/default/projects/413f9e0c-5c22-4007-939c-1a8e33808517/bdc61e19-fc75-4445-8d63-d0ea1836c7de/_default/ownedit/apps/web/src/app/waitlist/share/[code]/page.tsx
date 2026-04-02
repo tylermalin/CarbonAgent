@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import ShareDashboard from "./ShareDashboard";
+import { prisma } from "@/lib/prisma";
 
 export const metadata: Metadata = {
   title: "You're on the list! — OwnedIt",
@@ -9,8 +10,6 @@ export const metadata: Metadata = {
 interface Props {
   params: { code: string };
 }
-
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
 
 interface ReferralInfo {
   referralCode: string;
@@ -24,11 +23,28 @@ interface ReferralInfo {
 
 async function getReferralInfo(code: string): Promise<ReferralInfo | null> {
   try {
-    const res = await fetch(`${API_URL}/api/waitlist/referral/${code}`, {
-      next: { revalidate: 30 },
+    const entry = await prisma.waitlistEntry.findUnique({
+      where: { referralCode: code },
+      select: {
+        referralCode: true,
+        firstName: true,
+        tier: true,
+        position: true,
+        _count: { select: { referrals: true } },
+      },
     });
-    if (!res.ok) return null;
-    return res.json();
+    if (!entry) return null;
+    const referralCount = entry._count.referrals;
+    const nextTierAt = referralCount < 3 ? 3 : referralCount < 7 ? 7 : null;
+    return {
+      referralCode: entry.referralCode,
+      firstName: entry.firstName,
+      tier: entry.tier as ReferralInfo["tier"],
+      position: entry.position ?? 0,
+      referralCount,
+      nextTierAt,
+      spotsUntilNextTier: nextTierAt ? nextTierAt - referralCount : 0,
+    };
   } catch {
     return null;
   }

@@ -1,0 +1,37 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─── Waitlist ─────────────────────────────────────────────────────────────────
+
+/// Pre-launch waitlist entry with viral referral tracking.
+model WaitlistEntry {
+  id           String       @id @default(cuid())
+  email        String       @unique
+  firstName    String?
+  referralCode String       @unique
+  referredBy   String?
+  position     Int?
+  tier         WaitlistTier @default(general)
+  confirmedAt  DateTime?
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  referrer  WaitlistEntry?  @relation("WaitlistReferrals", fields: [referredBy], references: [referralCode])
+  referrals WaitlistEntry[] @relation("WaitlistReferrals")
+
+  @@index([referralCode])
+  @@index([referredBy])
+  @@index([email])
+}
+
+enum WaitlistTier {
+  general
+  early_beta
+  founding_creator
+}
