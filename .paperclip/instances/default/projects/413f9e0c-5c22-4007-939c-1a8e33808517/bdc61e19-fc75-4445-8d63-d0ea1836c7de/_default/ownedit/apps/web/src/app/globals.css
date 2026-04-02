@@ -3,24 +3,34 @@
 @tailwind utilities;
 
 :root {
-  --foreground-rgb: 15, 15, 15;
-  --background-start-rgb: 250, 245, 255;
-  --background-end-rgb: 255, 255, 255;
+  --background: #FAFAF8;
+  --foreground: #1C1C1E;
+  --secondary: #6B7280;
+  --border: #E8E4E0;
+  --glow-brand: rgba(233, 30, 140, 0.12);
+  --glow-sage: rgba(90, 138, 126, 0.08);
+  --glow-floral: rgba(184, 72, 64, 0.08);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --foreground-rgb: 245, 245, 245;
-    --background-start-rgb: 10, 10, 10;
-    --background-end-rgb: 15, 15, 15;
-  }
+* {
+  box-sizing: border-box;
 }
 
 body {
-  color: rgb(var(--foreground-rgb));
-  background: linear-gradient(
-    to bottom,
-    rgb(var(--background-start-rgb)),
-    rgb(var(--background-end-rgb))
-  );
+  color: var(--foreground);
+  background-color: var(--background);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+@layer utilities {
+  .glow-brand {
+    box-shadow: 0 0 40px var(--glow-brand), 0 0 80px var(--glow-brand);
+  }
+  .glow-brand-sm {
+    box-shadow: 0 0 20px var(--glow-brand);
+  }
+  .text-balance {
+    text-wrap: balance;
+  }
 }
