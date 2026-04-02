@@ -10,18 +10,21 @@ import { prisma } from "../lib/prisma";
 // uses addContentTypeParser to receive the raw Buffer.
 
 export const webhookRoutes: FastifyPluginAsync = async (app) => {
-  // Register a raw body parser for Stripe's content-type
-  app.addContentTypeParser(
-    "application/json",
-    { parseAs: "buffer" },
-    (_req, body, done) => done(null, body),
-  );
+  // Wrap in a nested scoped plugin so addContentTypeParser does not bleed
+  // into sibling or parent routes (avoids global JSON parser override).
+  await app.register(async (scoped) => {
+    // Register a raw body parser for Stripe's content-type
+    scoped.addContentTypeParser(
+      "application/json",
+      { parseAs: "buffer" },
+      (_req, body, done) => done(null, body),
+    );
 
   /**
    * POST /api/webhooks/stripe
    * Verify Stripe signature and process relevant events.
    */
-  app.post("/stripe", async (req, reply) => {
+  scoped.post("/stripe", async (req, reply) => {
     const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
     if (!webhookSecret) {
       app.log.error("STRIPE_WEBHOOK_SECRET is not configured.");
@@ -54,6 +57,7 @@ export const webhookRoutes: FastifyPluginAsync = async (app) => {
 
     return reply.send({ received: true });
   });
+  }); // end app.register scoped plugin
 };
 
 // ─── Event Handlers ───────────────────────────────────────────────────────────

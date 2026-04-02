@@ -1,8 +1,14 @@
 import type { FastifyPluginAsync } from "fastify";
 import bcrypt from "bcryptjs";
+import crypto from "crypto";
 import { z } from "zod";
 import { prisma } from "../lib/prisma";
 import { generateRefreshToken, revokeRefreshToken, verifyEthSignature } from "../lib/auth";
+
+// Short-lived OAuth state store to prevent CSRF (RFC 6749 §10.12).
+// Each state is valid for 10 minutes and consumed on first use.
+const oauthStateStore = new Map<string, { provider: string; expiresAt: number }>();
+const OAUTH_STATE_TTL_MS = 10 * 60 * 1000;
 
 const BCRYPT_ROUNDS = 12;
 const ACCESS_TOKEN_TTL = 3600; // 1 hour
@@ -79,7 +85,7 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
    * POST /api/auth/register
    * Create a new user account with email + password.
    */
-  app.post("/register", async (req, reply) => {
+  app.post("/register", { config: { rateLimit: { max: 10, timeWindow: "15 minutes" } } }, async (req, reply) => {
     const parsed = registerSchema.safeParse(req.body);
     if (!parsed.success) {
       return reply.status(400).send({ error: "VALIDATION_ERROR", message: parsed.error.message });
@@ -117,7 +123,7 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
    * POST /api/auth/login
    * Login with email + password.
    */
-  app.post("/login", async (req, reply) => {
+  app.post("/login", { config: { rateLimit: { max: 10, timeWindow: "15 minutes" } } }, async (req, reply) => {
     const parsed = loginSchema.safeParse(req.body);
     if (!parsed.success) {
       return reply.status(400).send({ error: "VALIDATION_ERROR", message: parsed.error.message });
@@ -296,7 +302,9 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
       return reply.status(503).send({ error: "OAUTH_NOT_CONFIGURED", message: `${provider} OAuth is not configured on this instance.` });
     }
 
-    const state = Math.random().toString(36).slice(2);
+    const state = crypto.randomBytes(16).toString("hex");
+    oauthStateStore.set(state, { provider, expiresAt: Date.now() + OAUTH_STATE_TTL_MS });
+
     const params = new URLSearchParams({
       client_id: clientId,
       redirect_uri: callbackUrl,
@@ -316,11 +324,19 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
     "/oauth/:provider/callback",
     async (req, reply) => {
       const { provider } = req.params;
-      const { code, error } = req.query;
+      const { code, error, state } = req.query;
 
       if (error || !code) {
         return reply.status(400).send({ error: "OAUTH_DENIED", message: error ?? "OAuth flow was denied or cancelled." });
       }
+
+      // Verify OAuth state to prevent CSRF attacks (RFC 6749 §10.12).
+      const storedState = state ? oauthStateStore.get(state) : undefined;
+      if (!storedState || storedState.expiresAt < Date.now() || storedState.provider !== provider) {
+        if (state) oauthStateStore.delete(state);
+        return reply.status(400).send({ error: "INVALID_STATE", message: "Invalid or expired OAuth state parameter." });
+      }
+      oauthStateStore.delete(state!); // one-time use
 
       const parsed = oauthCallbackSchema.safeParse(req.query);
       if (!parsed.success) {

@@ -1,9 +1,7 @@
 import { FastifyInstance } from "fastify";
-import { PrismaClient } from "@prisma/client";
 import { z } from "zod";
 import crypto from "crypto";
-
-const prisma = new PrismaClient();
+import { prisma } from "../lib/prisma";
 
 const JoinSchema = z.object({
   email: z.string().email(),
@@ -24,7 +22,7 @@ function computeTier(referralCount: number): "general" | "early_beta" | "foundin
 
 export async function waitlistRoutes(app: FastifyInstance) {
   // POST /api/waitlist/join — register on the waitlist
-  app.post<{ Body: z.infer<typeof JoinSchema> }>("/join", async (request, reply) => {
+  app.post<{ Body: z.infer<typeof JoinSchema> }>("/join", { config: { rateLimit: { max: 10, timeWindow: "15 minutes" } } }, async (request, reply) => {
     const parsed = JoinSchema.safeParse(request.body);
     if (!parsed.success) {
       return reply.status(400).send({ error: "INVALID_INPUT", issues: parsed.error.issues });
@@ -64,6 +62,13 @@ export async function waitlistRoutes(app: FastifyInstance) {
       if (!clash) break;
       myCode = generateReferralCode(email + attempts);
       attempts++;
+    }
+
+    if (attempts >= 5) {
+      return reply.status(500).send({
+        error: "SERVER_ERROR",
+        message: "Could not generate a unique referral code. Please try again.",
+      });
     }
 
     // Assign position (total count + 1)

@@ -2,6 +2,7 @@ import Fastify from "fastify";
 import cors from "@fastify/cors";
 import helmet from "@fastify/helmet";
 import jwt from "@fastify/jwt";
+import rateLimit from "@fastify/rate-limit";
 import { healthRoutes } from "./routes/health";
 import { authRoutes } from "./routes/auth";
 import { creatorRoutes } from "./routes/creators";
@@ -32,6 +33,11 @@ declare module "fastify" {
 async function bootstrap() {
   // ── Security plugins ──────────────────────────────────────────────────────
   await app.register(helmet);
+  await app.register(rateLimit, {
+    global: true,
+    max: 60,
+    timeWindow: "1 minute",
+  });
   await app.register(cors, {
     origin: process.env.CORS_ORIGIN ?? "http://localhost:3000",
     credentials: true,

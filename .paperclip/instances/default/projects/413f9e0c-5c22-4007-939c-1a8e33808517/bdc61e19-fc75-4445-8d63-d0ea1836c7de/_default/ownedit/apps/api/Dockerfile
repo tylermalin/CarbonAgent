@@ -10,6 +10,7 @@ RUN pnpm install --frozen-lockfile
 COPY packages/types ./packages/types
 COPY apps/api ./apps/api
 RUN pnpm --filter @ownedit/types build
+RUN pnpm --filter @ownedit/api db:generate
 RUN pnpm --filter @ownedit/api build
 
 FROM node:20-alpine AS runner
