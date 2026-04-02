@@ -32,6 +32,8 @@ model User {
   receivedTips      Tip[]              @relation("ReceivedTips")
   tokenGates        TokenGate[]        @relation("CreatorTokenGates")
   stripeConnect     StripeConnect?
+  contentDrafts     ContentDraft[]     @relation("CreatorDrafts")
+  scheduledPosts    ScheduledPost[]    @relation("CreatorScheduledPosts")
 
   @@index([email])
   @@index([username])
@@ -257,4 +259,71 @@ enum StripeConnectStatus {
   active
   restricted
   disabled
+}
+
+// ─── AI Content Creation ──────────────────────────────────────────────────────
+
+model ContentDraft {
+  id          String           @id @default(cuid())
+  creatorId   String
+  title       String?
+  body        String
+  channel     ContentChannel   @default(blog)
+  tone        String?
+  status      DraftStatus      @default(draft)
+  sourceBody  String?          // original text when this was repurposed from another draft
+  repurposed  ContentDraft[]   @relation("RepurposedFrom")
+  sourceId    String?
+  source      ContentDraft?    @relation("RepurposedFrom", fields: [sourceId], references: [id])
+  scheduled   ScheduledPost[]
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  creator User @relation("CreatorDrafts", fields: [creatorId], references: [id], onDelete: Cascade)
+
+  @@index([creatorId])
+  @@index([sourceId])
+}
+
+model ScheduledPost {
+  id           String          @id @default(cuid())
+  creatorId    String
+  draftId      String?
+  title        String?
+  body         String
+  channel      ContentChannel  @default(blog)
+  status       ScheduleStatus  @default(pending)
+  scheduledAt  DateTime
+  publishedAt  DateTime?
+  errorMessage String?
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+
+  creator User          @relation("CreatorScheduledPosts", fields: [creatorId], references: [id], onDelete: Cascade)
+  draft   ContentDraft? @relation(fields: [draftId], references: [id])
+
+  @@index([creatorId])
+  @@index([scheduledAt])
+}
+
+enum ContentChannel {
+  blog
+  twitter
+  linkedin
+  email
+  instagram
+  script
+}
+
+enum DraftStatus {
+  draft
+  published
+  archived
+}
+
+enum ScheduleStatus {
+  pending
+  published
+  failed
+  cancelled
 }

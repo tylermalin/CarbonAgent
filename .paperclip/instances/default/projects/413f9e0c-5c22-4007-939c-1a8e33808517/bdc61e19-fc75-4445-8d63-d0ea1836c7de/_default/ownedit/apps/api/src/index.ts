@@ -8,6 +8,7 @@ import { creatorRoutes } from "./routes/creators";
 import { audienceRoutes } from "./routes/audience";
 import { monetizationRoutes } from "./routes/monetization";
 import { webhookRoutes } from "./routes/webhooks";
+import { contentRoutes } from "./routes/content";
 
 const app = Fastify({
   logger: {
@@ -63,6 +64,7 @@ async function bootstrap() {
   await app.register(audienceRoutes, { prefix: "/api/audience" });
   await app.register(monetizationRoutes, { prefix: "/api/monetization" });
   await app.register(webhookRoutes, { prefix: "/api/webhooks" });
+  await app.register(contentRoutes, { prefix: "/api/content" });
 
   // ── Start ─────────────────────────────────────────────────────────────────
   const port = Number(process.env.API_PORT ?? 4000);

@@ -217,3 +217,61 @@ export interface RegisterRequest {
   password: string;
   role?: UserRole;
 }
+
+// ─── AI Content Creation ──────────────────────────────────────────────────────
+
+export type ContentChannel = "blog" | "twitter" | "linkedin" | "email" | "instagram" | "script";
+export type ContentTone = "professional" | "casual" | "witty" | "inspirational" | "educational";
+export type DraftStatus = "draft" | "published" | "archived";
+export type ScheduleStatus = "pending" | "published" | "failed" | "cancelled";
+
+export interface ContentDraft {
+  id: string;
+  creatorId: string;
+  title?: string;
+  body: string;
+  channel: ContentChannel;
+  tone?: string;
+  status: DraftStatus;
+  sourceId?: string;
+  sourceBody?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ScheduledPost {
+  id: string;
+  creatorId: string;
+  draftId?: string;
+  title?: string;
+  body: string;
+  channel: ContentChannel;
+  status: ScheduleStatus;
+  scheduledAt: string;
+  publishedAt?: string;
+  errorMessage?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface GenerateDraftRequest {
+  topic: string;
+  channel?: ContentChannel;
+  tone?: ContentTone;
+  context?: string;
+}
+
+export interface RepurposeRequest {
+  draftId?: string;
+  sourceBody?: string;
+  targetChannels: ContentChannel[];
+  tone?: ContentTone;
+}
+
+export interface SchedulePostRequest {
+  draftId?: string;
+  title?: string;
+  body?: string;
+  channel?: ContentChannel;
+  scheduledAt: string; // ISO datetime
+}
