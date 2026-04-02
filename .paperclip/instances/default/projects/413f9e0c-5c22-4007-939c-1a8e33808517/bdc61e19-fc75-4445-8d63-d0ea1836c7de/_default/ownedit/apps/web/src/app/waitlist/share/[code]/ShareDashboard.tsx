@@ -9,7 +9,7 @@ interface Props {
 
 const TWEET_TEXT = (url: string) =>
   encodeURIComponent(
-    `I just joined the @OwnedIt waitlist — a platform that lets creators own their audience on-chain and keep 100% of what they earn.\n\nJoin me and we both move up the list: ${url}`
+    `I joined the @OwnedIt founding waitlist.\n\nIf you can't transfer it, you don't own it.\n\nJoin with my link and we both move up: ${url}`
   );
 
 export default function ShareDashboard({ referralUrl, referralCode }: Props) {
@@ -32,7 +32,7 @@ export default function ShareDashboard({ referralUrl, referralCode }: Props) {
   return (
     <div className="space-y-4">
       <p className="text-sm font-semibold text-gray-700 dark:text-gray-300 text-center">
-        Your unique referral link
+        Invite trusted contacts
       </p>
 
       {/* Referral link input + copy */}
@@ -76,7 +76,7 @@ export default function ShareDashboard({ referralUrl, referralCode }: Props) {
             if (navigator.share) {
               await navigator.share({
                 title: "Join me on OwnedIt",
-                text: "Own your audience, get paid to create — join the OwnedIt waitlist",
+                text: "Join me on OwnedIt. Move up the queue and unlock continuity perks.",
                 url: referralUrl,
               });
             } else {

@@ -9,6 +9,8 @@ export const dynamic = "force-dynamic";
 const JoinSchema = z.object({
   email: z.string().email(),
   firstName: z.string().min(1).max(50).optional(),
+  walletType: z.string().min(1).max(50).optional(),
+  primaryGoal: z.string().min(1).max(120).optional(),
   referralCode: z.string().optional(),
 });
 
@@ -33,7 +35,8 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const { email, firstName, referralCode: referredByCode } = parsed.data;
+  const { email, firstName, referralCode: rawReferralCode } = parsed.data;
+  const referredByCode = rawReferralCode?.trim().toUpperCase();
 
   const existing = await prisma.waitlistEntry.findUnique({ where: { email } });
   if (existing) {

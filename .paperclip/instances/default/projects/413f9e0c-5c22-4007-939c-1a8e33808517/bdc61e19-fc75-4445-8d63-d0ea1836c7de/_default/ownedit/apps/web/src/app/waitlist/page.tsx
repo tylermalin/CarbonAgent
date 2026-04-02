@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import WaitlistForm from "./WaitlistForm";
 
 export const metadata: Metadata = {
-  title: "Join the Waitlist — OwnedIt",
+  title: "Reserve Founding Access — OwnedIt",
   description:
-    "Claim your spot on the OwnedIt waitlist. Refer friends to skip the line and unlock Founding Creator perks.",
+    "Join OwnedIt early access, get your referral link instantly, and unlock onboarding + continuity perks as trusted contacts join.",
 };
 
 interface Props {
@@ -13,57 +13,65 @@ interface Props {
 
 export default function WaitlistPage({ searchParams }: Props) {
   return (
-    <main className="min-h-screen bg-white dark:bg-gray-950 flex flex-col items-center justify-center px-4 py-16">
-      {/* Background glow */}
-      <div
-        aria-hidden
-        className="pointer-events-none fixed inset-0 -z-10 overflow-hidden"
-      >
-        <div className="absolute -top-40 left-1/2 -translate-x-1/2 w-[700px] h-[700px] rounded-full bg-brand-500/10 blur-3xl" />
-      </div>
-
-      <div className="w-full max-w-md">
-        {/* Logo */}
-        <div className="text-center mb-8">
-          <a href="/" className="inline-block font-extrabold text-2xl text-brand-600 dark:text-brand-400">
+    <main className="min-h-screen bg-[#fbfaf8] px-4 py-14 text-[#1a1a1a] sm:py-20">
+      <div className="mx-auto w-full max-w-3xl">
+        <div className="mb-8 text-center">
+          <a href="/" className="inline-block text-2xl font-bold tracking-tight">
             OwnedIt
           </a>
+          <p className="mt-3 text-sm text-[#666666]">Founding user pre-order and referral queue</p>
         </div>
 
-        <div className="rounded-3xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 shadow-xl shadow-gray-200/50 dark:shadow-none p-8 sm:p-10">
-          <div className="text-center mb-8">
-            <span className="inline-block rounded-full bg-brand-100 dark:bg-brand-900/30 px-3 py-1 text-xs font-bold text-brand-700 dark:text-brand-300 mb-4 border border-brand-200 dark:border-brand-800">
-              Pre-launch waitlist
+        <section className="rounded-3xl border border-[#e8e3d8] bg-white p-7 shadow-sm sm:p-10">
+          <div className="mb-7 text-center">
+            <span className="inline-block rounded-full border border-[#e3dccd] bg-[#f4f1ea] px-3 py-1 text-xs font-semibold uppercase tracking-[0.12em] text-[#7b6f5a]">
+              Reserve your spot
             </span>
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-gray-900 dark:text-white">
-              Claim your spot
-            </h1>
-            <p className="mt-2 text-sm text-gray-500 dark:text-gray-400">
-              Join free. Refer 3 friends to skip the line. Refer 7 to become a Founding Creator.
+            <h1 className="mt-4 text-3xl font-bold tracking-tight sm:text-4xl">Own it now. Keep it transferable later.</h1>
+            <p className="mx-auto mt-3 max-w-xl text-sm leading-relaxed text-[#5f5f5f] sm:text-base">
+              Founding users get early onboarding, ownership mapping, beneficiary setup, and direct product feedback access.
             </p>
           </div>
 
           <WaitlistForm referredByCode={searchParams.ref} />
-        </div>
 
-        {/* Tier preview */}
-        <div className="mt-6 rounded-2xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-900/50 p-5">
-          <p className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-3">
-            Unlock perks by referring friends
-          </p>
-          <div className="space-y-2.5">
-            {[
-              { refs: "3 referrals", perk: "Skip the line + Beta access", color: "text-brand-500" },
-              { refs: "7 referrals", perk: "Founding Creator — 6 mo free Pro", color: "text-yellow-600 dark:text-yellow-400" },
-            ].map((row) => (
-              <div key={row.refs} className="flex items-center justify-between">
-                <span className="text-sm text-gray-600 dark:text-gray-400">{row.refs}</span>
-                <span className={`text-sm font-semibold ${row.color}`}>{row.perk}</span>
-              </div>
-            ))}
+          <div className="mt-7 rounded-2xl border border-[#ebe7df] bg-[#faf9f6] p-5 text-sm text-[#4f4f4f]">
+            <p className="font-semibold text-[#2f2f2f]">What you get now</p>
+            <ul className="mt-2 space-y-1">
+              <li>- Early onboarding and setup priority</li>
+              <li>- Ownership mapping across key assets</li>
+              <li>- Beneficiary assignment + continuity rule setup</li>
+              <li>- Direct product feedback channel</li>
+            </ul>
+            <p className="mt-4 font-semibold text-[#2f2f2f]">What unlocks later</p>
+            <ul className="mt-2 space-y-1">
+              <li>- Advanced transfer automation</li>
+              <li>- Expanded integrations</li>
+              <li>- Higher-assurance continuity controls</li>
+            </ul>
           </div>
-        </div>
+        </section>
+
+        <section className="mt-5 rounded-2xl border border-[#e8e3d8] bg-white p-5 text-sm text-[#4f4f4f] sm:p-6">
+          <p className="font-semibold text-[#2f2f2f]">Referral incentives</p>
+          <div className="mt-3 space-y-2">
+            <Row left="1 referral" right="Fast-track activation" />
+            <Row left="3 referrals" right="Priority onboarding window" />
+            <Row left="5 referrals" right="Bonus module unlock" />
+            <Row left="10 referrals" right="Private launch session invite" />
+          </div>
+          <p className="mt-4 text-xs text-[#6a6a6a]">14-day refund guarantee on paid founding plans.</p>
+        </section>
       </div>
     </main>
+  );
+}
+
+function Row({ left, right }: { left: string; right: string }) {
+  return (
+    <div className="flex items-center justify-between gap-4 rounded-lg border border-[#eee8dd] bg-[#fbfaf8] px-3 py-2">
+      <span>{left}</span>
+      <span className="font-medium text-[#6f6655]">{right}</span>
+    </div>
   );
 }

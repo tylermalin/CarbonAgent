@@ -7,10 +7,21 @@ interface Props {
   referredByCode?: string;
 }
 
+const GOALS = [
+  "Protect long-term access",
+  "Plan inheritance transfer",
+  "Set up trusted contacts",
+  "General early access",
+] as const;
+
+const WALLET_OPTIONS = ["MetaMask", "Coinbase Wallet", "Phantom", "Other / none"] as const;
+
 export default function WaitlistForm({ referredByCode }: Props) {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [firstName, setFirstName] = useState("");
+  const [walletType, setWalletType] = useState("");
+  const [primaryGoal, setPrimaryGoal] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -20,18 +31,17 @@ export default function WaitlistForm({ referredByCode }: Props) {
     setError(null);
 
     try {
-      const res = await fetch(
-        `${process.env.NEXT_PUBLIC_API_URL ?? ""}/api/waitlist/join`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            email: email.trim().toLowerCase(),
-            firstName: firstName.trim() || undefined,
-            referralCode: referredByCode,
-          }),
-        }
-      );
+      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL ?? ""}/api/waitlist/join`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: email.trim().toLowerCase(),
+          firstName: firstName.trim() || undefined,
+          referralCode: referredByCode,
+          walletType: walletType || undefined,
+          primaryGoal: primaryGoal || undefined,
+        }),
+      });
 
       if (!res.ok && res.status !== 200) {
         const data = await res.json();
@@ -51,8 +61,8 @@ export default function WaitlistForm({ referredByCode }: Props) {
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
       <div>
-        <label htmlFor="firstName" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">
-          First name <span className="text-gray-400 font-normal">(optional)</span>
+        <label htmlFor="firstName" className="mb-1.5 block text-sm font-medium text-[#4b4b4b]">
+          First name <span className="font-normal text-[#9a9a9a]">(optional)</span>
         </label>
         <input
           id="firstName"
@@ -61,12 +71,12 @@ export default function WaitlistForm({ referredByCode }: Props) {
           value={firstName}
           onChange={(e) => setFirstName(e.target.value)}
           placeholder="Your first name"
-          className="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-4 py-3 text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-transparent transition"
+          className="w-full rounded-xl border border-[#ddd6c8] bg-white px-4 py-3 text-[#1f1f1f] placeholder-[#9b9b9b] transition focus:border-[#9f8a62] focus:outline-none focus:ring-2 focus:ring-[#d4c5a7]"
         />
       </div>
 
       <div>
-        <label htmlFor="email" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">
+        <label htmlFor="email" className="mb-1.5 block text-sm font-medium text-[#4b4b4b]">
           Email address <span className="text-red-500">*</span>
         </label>
         <input
@@ -77,36 +87,71 @@ export default function WaitlistForm({ referredByCode }: Props) {
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           placeholder="you@example.com"
-          className="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-4 py-3 text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-transparent transition"
+          className="w-full rounded-xl border border-[#ddd6c8] bg-white px-4 py-3 text-[#1f1f1f] placeholder-[#9b9b9b] transition focus:border-[#9f8a62] focus:outline-none focus:ring-2 focus:ring-[#d4c5a7]"
         />
       </div>
 
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div>
+          <label htmlFor="walletType" className="mb-1.5 block text-sm font-medium text-[#4b4b4b]">
+            Wallet type <span className="font-normal text-[#9a9a9a]">(optional)</span>
+          </label>
+          <select
+            id="walletType"
+            value={walletType}
+            onChange={(e) => setWalletType(e.target.value)}
+            className="w-full rounded-xl border border-[#ddd6c8] bg-white px-4 py-3 text-[#1f1f1f] transition focus:border-[#9f8a62] focus:outline-none focus:ring-2 focus:ring-[#d4c5a7]"
+          >
+            <option value="">Select</option>
+            {WALLET_OPTIONS.map((option) => (
+              <option key={option} value={option}>
+                {option}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div>
+          <label htmlFor="primaryGoal" className="mb-1.5 block text-sm font-medium text-[#4b4b4b]">
+            Primary goal <span className="font-normal text-[#9a9a9a]">(optional)</span>
+          </label>
+          <select
+            id="primaryGoal"
+            value={primaryGoal}
+            onChange={(e) => setPrimaryGoal(e.target.value)}
+            className="w-full rounded-xl border border-[#ddd6c8] bg-white px-4 py-3 text-[#1f1f1f] transition focus:border-[#9f8a62] focus:outline-none focus:ring-2 focus:ring-[#d4c5a7]"
+          >
+            <option value="">Select</option>
+            {GOALS.map((goal) => (
+              <option key={goal} value={goal}>
+                {goal}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+
       {referredByCode && (
-        <div className="flex items-center gap-2 rounded-xl bg-brand-50 dark:bg-brand-900/20 border border-brand-200 dark:border-brand-800 px-4 py-3">
-          <span className="text-brand-500 text-lg">🎉</span>
-          <p className="text-sm text-brand-700 dark:text-brand-300 font-medium">
-            You were invited! You&apos;ll both move up the list.
-          </p>
+        <div className="rounded-xl border border-[#ddd3bf] bg-[#f7f2e8] px-4 py-3 text-sm text-[#5f4d2b]">
+          You were invited by a trusted contact. Your first successful referral unlock is one invite away.
         </div>
       )}
 
       {error && (
-        <div className="rounded-xl bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-800 px-4 py-3">
-          <p className="text-sm text-red-700 dark:text-red-300">{error}</p>
+        <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3">
+          <p className="text-sm text-red-700">{error}</p>
         </div>
       )}
 
       <button
         type="submit"
         disabled={loading || !email}
-        className="w-full rounded-xl bg-brand-500 px-6 py-3.5 text-base font-bold text-white shadow-md shadow-brand-500/30 hover:bg-brand-600 disabled:opacity-50 disabled:cursor-not-allowed transition-all"
+        className="w-full rounded-xl bg-[#111111] px-6 py-3.5 text-base font-semibold text-white transition hover:bg-[#222222] disabled:cursor-not-allowed disabled:opacity-50"
       >
-        {loading ? "Joining…" : "Claim my spot →"}
+        {loading ? "Reserving spot..." : "Reserve my spot"}
       </button>
 
-      <p className="text-center text-xs text-gray-400">
-        No spam, ever. Unsubscribe anytime.
-      </p>
+      <p className="text-center text-xs text-[#868686]">No spam. Unsubscribe anytime.</p>
     </form>
   );
 }

@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 
 export const metadata: Metadata = {
   title: "You're on the list! — OwnedIt",
-  description: "Share your referral link to skip the line and unlock Founding Creator perks.",
+  description: "Share your referral link to move up the queue and unlock Founding benefits.",
 };
 
 interface Props {
@@ -17,9 +17,14 @@ interface ReferralInfo {
   tier: "general" | "early_beta" | "founding_creator";
   position: number;
   referralCount: number;
-  nextTierAt: number | null;
-  spotsUntilNextTier: number;
 }
+
+const MILESTONES = [
+  { count: 1, label: "Fast-track activation" },
+  { count: 3, label: "Priority onboarding window" },
+  { count: 5, label: "Bonus module unlock" },
+  { count: 10, label: "Private launch session invite" },
+] as const;
 
 async function getReferralInfo(code: string): Promise<ReferralInfo | null> {
   try {
@@ -34,155 +39,118 @@ async function getReferralInfo(code: string): Promise<ReferralInfo | null> {
       },
     });
     if (!entry) return null;
-    const referralCount = entry._count.referrals;
-    const nextTierAt = referralCount < 3 ? 3 : referralCount < 7 ? 7 : null;
+
     return {
       referralCode: entry.referralCode,
       firstName: entry.firstName,
       tier: entry.tier as ReferralInfo["tier"],
       position: entry.position ?? 0,
-      referralCount,
-      nextTierAt,
-      spotsUntilNextTier: nextTierAt ? nextTierAt - referralCount : 0,
+      referralCount: entry._count.referrals,
     };
   } catch {
     return null;
   }
 }
 
-const TIER_LABELS: Record<string, { label: string; color: string; icon: string }> = {
-  general: { label: "Early Access", color: "bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300", icon: "🎫" },
-  early_beta: { label: "Beta Creator", color: "bg-brand-100 text-brand-700 dark:bg-brand-900 dark:text-brand-300", icon: "⚡" },
-  founding_creator: { label: "Founding Creator", color: "bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-300", icon: "👑" },
+const TIER_LABELS: Record<ReferralInfo["tier"], { label: string; color: string; icon: string }> = {
+  general: {
+    label: "Early Access",
+    color: "bg-gray-100 text-gray-700",
+    icon: "Ticket",
+  },
+  early_beta: {
+    label: "Beta Creator",
+    color: "bg-[#efe9dc] text-[#66573c]",
+    icon: "Bolt",
+  },
+  founding_creator: {
+    label: "Founding Creator",
+    color: "bg-[#111111] text-white",
+    icon: "Crown",
+  },
 };
 
 export default async function SharePage({ params }: Props) {
   const code = params.code.toUpperCase();
   const info = await getReferralInfo(code);
 
-  const baseUrl = process.env.NEXT_PUBLIC_BASE_URL ?? "https://ownedit.com";
+  const baseUrl = process.env.NEXT_PUBLIC_BASE_URL ?? "https://ownedit.xyz";
   const referralUrl = `${baseUrl}/waitlist?ref=${code}`;
 
   const tier = info ? TIER_LABELS[info.tier] : TIER_LABELS.general;
   const firstName = info?.firstName ?? null;
   const position = info?.position ?? null;
   const referralCount = info?.referralCount ?? 0;
-  const nextTierAt = info?.nextTierAt ?? 3;
-  const spotsLeft = info?.spotsUntilNextTier ?? 3;
-
-  const progressPct =
-    info?.tier === "founding_creator"
-      ? 100
-      : info?.tier === "early_beta"
-      ? Math.min(100, Math.round(((referralCount - 3) / 4) * 100))
-      : Math.min(100, Math.round((referralCount / 3) * 100));
+  const nextMilestone = MILESTONES.find((milestone) => milestone.count > referralCount) ?? null;
+  const completionPct = Math.min(100, Math.round((referralCount / 10) * 100));
 
   return (
-    <main className="min-h-screen bg-white dark:bg-gray-950 flex flex-col items-center justify-center px-4 py-16">
-      {/* Background glow */}
-      <div aria-hidden className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
-        <div className="absolute -top-40 left-1/2 -translate-x-1/2 w-[700px] h-[700px] rounded-full bg-brand-500/10 blur-3xl" />
-      </div>
-
-      <div className="w-full max-w-lg">
-        <div className="text-center mb-8">
-          <a href="/" className="inline-block font-extrabold text-2xl text-brand-600 dark:text-brand-400">
+    <main className="min-h-screen bg-[#fbfaf8] px-4 py-14 text-[#1a1a1a] sm:py-20">
+      <div className="mx-auto w-full max-w-2xl">
+        <div className="mb-7 text-center">
+          <a href="/" className="inline-block text-2xl font-bold tracking-tight">
             OwnedIt
           </a>
         </div>
 
-        {/* Success card */}
-        <div className="rounded-3xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 shadow-xl shadow-gray-200/50 dark:shadow-none p-8 sm:p-10 mb-5">
-          {/* Header */}
-          <div className="text-center mb-8">
-            <div className="text-5xl mb-4">🎉</div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-gray-900 dark:text-white">
-              {firstName ? `You're in, ${firstName}!` : "You're on the list!"}
+        <section className="rounded-3xl border border-[#e8e3d8] bg-white p-7 shadow-sm sm:p-10">
+          <div className="text-center">
+            <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
+              {firstName ? `You're in, ${firstName}.` : "You're in."}
             </h1>
-            <p className="mt-2 text-sm text-gray-500 dark:text-gray-400">
-              {position ? `You're #${position.toLocaleString()} on the waitlist.` : "Your spot is reserved."}{" "}
-              Share your link to move up.
+            <p className="mx-auto mt-2 max-w-xl text-sm text-[#5f5f5f] sm:text-base">
+              {position ? `You're #${position.toLocaleString()} on the waitlist.` : "Your spot is reserved."} Invite trusted contacts to move up the queue.
             </p>
           </div>
 
-          {/* Tier badge */}
-          <div className="flex justify-center mb-6">
-            <span className={`inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-bold border ${tier.color}`}>
-              <span>{tier.icon}</span> {tier.label}
+          <div className="mt-5 flex justify-center">
+            <span className={`inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-sm font-semibold ${tier.color}`}>
+              <span>{tier.icon}</span>
+              {tier.label}
             </span>
           </div>
 
-          {/* Progress bar */}
-          {info?.tier !== "founding_creator" && (
-            <div className="mb-8">
-              <div className="flex justify-between text-xs text-gray-500 dark:text-gray-400 mb-2">
-                <span>{referralCount} referral{referralCount !== 1 ? "s" : ""}</span>
-                <span>
-                  {spotsLeft} more to{" "}
-                  <span className={info?.tier === "early_beta" ? "text-yellow-600 dark:text-yellow-400 font-semibold" : "text-brand-500 font-semibold"}>
-                    {info?.tier === "early_beta" ? "Founding Creator" : "Beta Creator"}
-                  </span>
-                </span>
-              </div>
-              <div className="h-2.5 w-full rounded-full bg-gray-100 dark:bg-gray-800 overflow-hidden">
-                <div
-                  className="h-full rounded-full bg-gradient-to-r from-brand-500 to-fuchsia-400 transition-all duration-500"
-                  style={{ width: `${Math.max(4, progressPct)}%` }}
-                />
-              </div>
-              <div className="flex justify-between text-xs text-gray-400 mt-1">
-                <span>Now</span>
-                <span>{nextTierAt} refs</span>
-              </div>
+          <div className="mt-7 rounded-2xl border border-[#ede7da] bg-[#faf9f6] p-5">
+            <div className="mb-2 flex items-center justify-between text-sm">
+              <span>{referralCount} trusted contact{referralCount === 1 ? "" : "s"} joined</span>
+              <span className="font-medium text-[#6f6655]">{completionPct}% to top status</span>
             </div>
-          )}
-
-          {info?.tier === "founding_creator" && (
-            <div className="mb-8 rounded-2xl bg-yellow-50 dark:bg-yellow-950/30 border border-yellow-200 dark:border-yellow-800 p-4 text-center">
-              <p className="text-yellow-800 dark:text-yellow-300 font-semibold">
-                👑 You&apos;re a Founding Creator! Maximum perks unlocked.
-              </p>
+            <div className="h-2.5 w-full overflow-hidden rounded-full bg-[#ece6d8]">
+              <div className="h-full rounded-full bg-[#7b6f5a]" style={{ width: `${Math.max(4, completionPct)}%` }} />
             </div>
-          )}
-
-          {/* Share section */}
-          <ShareDashboard referralUrl={referralUrl} referralCode={code} />
-        </div>
-
-        {/* Next tier motivation */}
-        {info?.tier !== "founding_creator" && (
-          <div className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-900/50 p-5">
-            <p className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-3">
-              Unlock next tier in {spotsLeft} referral{spotsLeft !== 1 ? "s" : ""}
+            <p className="mt-2 text-xs text-[#666666]">
+              {nextMilestone
+                ? `${nextMilestone.count - referralCount} more to unlock: ${nextMilestone.label}`
+                : "All referral milestones unlocked."}
             </p>
-            <div className="space-y-2">
-              {info?.tier === "general" && (
-                <>
-                  <Perk icon="⚡" text="Skip the line" />
-                  <Perk icon="🧪" text="Beta program access" />
-                  <Perk icon="🏅" text="Early Creator badge" />
-                </>
-              )}
-              {info?.tier === "early_beta" && (
-                <>
-                  <Perk icon="👑" text="Lifetime Founding Creator badge" />
-                  <Perk icon="🎁" text="6 months free Pro tier" />
-                  <Perk icon="🗺️" text="Direct roadmap input" />
-                  <Perk icon="🏆" text="Founding hall of fame" />
-                </>
-              )}
-            </div>
           </div>
-        )}
+
+          <div className="mt-4 rounded-2xl border border-[#efe7d5] bg-[#f7f3e9] p-4 text-sm text-[#5f4d2b]">
+            {referralCount} people trust you with access planning.
+          </div>
+
+          <div className="mt-8">
+            <ShareDashboard referralUrl={referralUrl} referralCode={code} />
+          </div>
+        </section>
+
+        <section className="mt-5 rounded-2xl border border-[#e8e3d8] bg-white p-5 sm:p-6">
+          <p className="text-sm font-semibold text-[#2f2f2f]">Milestone rewards</p>
+          <ul className="mt-3 space-y-2 text-sm text-[#4f4f4f]">
+            {MILESTONES.map((milestone) => {
+              const unlocked = referralCount >= milestone.count;
+              return (
+                <li key={milestone.count} className="flex items-center justify-between rounded-lg border border-[#eee8dd] bg-[#fbfaf8] px-3 py-2">
+                  <span>{milestone.count} referral{milestone.count === 1 ? "" : "s"}</span>
+                  <span className={unlocked ? "font-semibold text-[#3c5c2d]" : "text-[#6f6655]"}>
+                    {unlocked ? `Unlocked: ${milestone.label}` : milestone.label}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
       </div>
     </main>
-  );
-}
-
-function Perk({ icon, text }: { icon: string; text: string }) {
-  return (
-    <div className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
-      <span>{icon}</span> {text}
-    </div>
   );
 }
