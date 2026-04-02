@@ -54,27 +54,122 @@ export interface Content {
 
 // ─── Monetization ────────────────────────────────────────────────────────────
 
-export type SubscriptionTier = "free" | "basic" | "pro" | "founder";
+export type SubscriptionStatus = "active" | "past_due" | "canceled" | "trialing" | "incomplete";
+export type BillingInterval = "monthly" | "yearly";
+export type TipStatus = "pending" | "succeeded" | "failed";
+export type TokenType = "ERC20" | "ERC721" | "ERC1155";
+export type StripeConnectStatus = "pending" | "active" | "restricted" | "disabled";
+
+export interface SubscriptionTier {
+  id: string;
+  creatorId: string;
+  name: string;
+  description?: string;
+  priceMonthly: number; // cents
+  priceYearly?: number; // cents
+  perks: string[];
+  isActive: boolean;
+  sortOrder: number;
+  createdAt: string;
+  updatedAt: string;
+}
 
 export interface Subscription {
   id: string;
   subscriberId: string;
+  tierId: string;
   creatorId: string;
-  tier: SubscriptionTier;
-  priceUsd: number;
-  activeUntil: string;
+  status: SubscriptionStatus;
+  interval: BillingInterval;
+  stripeSubscriptionId?: string;
+  currentPeriodStart?: string;
+  currentPeriodEnd?: string;
+  cancelAtPeriodEnd: boolean;
   createdAt: string;
+  updatedAt: string;
 }
 
 export interface Tip {
   id: string;
   senderId: string;
   creatorId: string;
-  contentId?: string;
-  amountUsd: number;
+  amount: number; // cents
   message?: string;
-  txHash?: string;
+  stripePaymentIntentId?: string;
+  status: TipStatus;
   createdAt: string;
+}
+
+export interface TokenGate {
+  id: string;
+  creatorId: string;
+  tierId?: string;
+  name: string;
+  contractAddress: string;
+  chainId: number;
+  tokenType: TokenType;
+  minBalance: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface StripeConnect {
+  connected: boolean;
+  stripeAccountId?: string;
+  chargesEnabled: boolean;
+  payoutsEnabled: boolean;
+  detailsSubmitted: boolean;
+  status: StripeConnectStatus;
+}
+
+export interface RevenueDashboard {
+  mrr: number; // cents, monthly recurring revenue from active subscriptions
+  totalTipsSince: number; // cents
+  tipCount: number;
+  subscriberCount: number;
+  tierBreakdown: Array<{
+    tierId: string;
+    tierName: string;
+    subscriberCount: number;
+    mrr: number;
+  }>;
+  sinceDate: string;
+}
+
+// ─── Tip request / response ───────────────────────────────────────────────────
+
+export interface CreateTipRequest {
+  creatorId: string;
+  amount: number; // cents, minimum 100
+  message?: string;
+}
+
+export interface CreateTipResponse {
+  tipId: string;
+  clientSecret: string; // Stripe PaymentIntent client secret for frontend confirmation
+}
+
+// ─── Subscribe request / response ────────────────────────────────────────────
+
+export interface SubscribeRequest {
+  tierId: string;
+  interval?: BillingInterval;
+}
+
+export interface SubscribeResponse {
+  checkoutUrl?: string; // set for paid tiers
+  sessionId?: string;
+  subscription?: Subscription; // set for free tiers
+}
+
+// ─── Token gate verification ─────────────────────────────────────────────────
+
+export interface TokenGateVerifyResult {
+  passes: boolean;
+  balance?: string;
+  required?: string;
+  walletAddress?: string;
+  reason?: string;
 }
 
 // ─── API Responses ───────────────────────────────────────────────────────────

@@ -19,12 +19,19 @@ model User {
   updatedAt    DateTime @updatedAt
 
   // Relations
-  creatorProfile  CreatorProfile?
-  oauthAccounts   OAuthAccount[]
-  wallets         WalletConnection[]
-  followers       Follow[]         @relation("FollowedUser")
-  following       Follow[]         @relation("FollowingUser")
-  refreshTokens   RefreshToken[]
+  creatorProfile    CreatorProfile?
+  oauthAccounts     OAuthAccount[]
+  wallets           WalletConnection[]
+  followers         Follow[]           @relation("FollowedUser")
+  following         Follow[]           @relation("FollowingUser")
+  refreshTokens     RefreshToken[]
+  // Monetization
+  subscriptionTiers SubscriptionTier[] @relation("CreatorTiers")
+  subscriptions     Subscription[]     @relation("FanSubscriptions")
+  sentTips          Tip[]              @relation("SentTips")
+  receivedTips      Tip[]              @relation("ReceivedTips")
+  tokenGates        TokenGate[]        @relation("CreatorTokenGates")
+  stripeConnect     StripeConnect?
 
   @@index([email])
   @@index([username])
@@ -120,4 +127,134 @@ model RefreshToken {
 
   @@index([token])
   @@index([userId])
+}
+
+// ─── Monetization ────────────────────────────────────────────────────────────
+
+model SubscriptionTier {
+  id                    String   @id @default(cuid())
+  creatorId             String
+  name                  String
+  description           String?
+  priceMonthly          Int      // in cents; 0 = free tier
+  priceYearly           Int?     // in cents; null = no annual option
+  stripePriceIdMonthly  String?
+  stripePriceIdYearly   String?
+  perks                 String[]
+  isActive              Boolean  @default(true)
+  sortOrder             Int      @default(0)
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  creator       User           @relation("CreatorTiers", fields: [creatorId], references: [id], onDelete: Cascade)
+  subscriptions Subscription[]
+  tokenGates    TokenGate[]
+
+  @@index([creatorId])
+}
+
+model Subscription {
+  id                   String             @id @default(cuid())
+  subscriberId         String
+  tierId               String
+  creatorId            String
+  status               SubscriptionStatus @default(active)
+  stripeSubscriptionId String?            @unique
+  stripeCustomerId     String?
+  interval             BillingInterval    @default(monthly)
+  currentPeriodStart   DateTime?
+  currentPeriodEnd     DateTime?
+  cancelAtPeriodEnd    Boolean            @default(false)
+  createdAt            DateTime           @default(now())
+  updatedAt            DateTime           @updatedAt
+
+  subscriber User             @relation("FanSubscriptions", fields: [subscriberId], references: [id], onDelete: Cascade)
+  tier       SubscriptionTier @relation(fields: [tierId], references: [id])
+
+  @@unique([subscriberId, tierId])
+  @@index([subscriberId])
+  @@index([creatorId])
+  @@index([tierId])
+}
+
+enum SubscriptionStatus {
+  active
+  past_due
+  canceled
+  trialing
+  incomplete
+}
+
+enum BillingInterval {
+  monthly
+  yearly
+}
+
+model Tip {
+  id                    String    @id @default(cuid())
+  senderId              String
+  creatorId             String
+  amount                Int       // in cents
+  message               String?
+  stripePaymentIntentId String?   @unique
+  status                TipStatus @default(pending)
+  createdAt             DateTime  @default(now())
+
+  sender  User @relation("SentTips", fields: [senderId], references: [id], onDelete: Cascade)
+  creator User @relation("ReceivedTips", fields: [creatorId], references: [id], onDelete: Cascade)
+
+  @@index([senderId])
+  @@index([creatorId])
+}
+
+enum TipStatus {
+  pending
+  succeeded
+  failed
+}
+
+model TokenGate {
+  id              String    @id @default(cuid())
+  creatorId       String
+  tierId          String?
+  name            String
+  contractAddress String
+  chainId         Int       @default(1)
+  tokenType       TokenType @default(ERC721)
+  minBalance      String    @default("1") // stored as string to handle large uint256 values
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  creator User              @relation("CreatorTokenGates", fields: [creatorId], references: [id], onDelete: Cascade)
+  tier    SubscriptionTier? @relation(fields: [tierId], references: [id])
+
+  @@index([creatorId])
+  @@index([contractAddress])
+}
+
+enum TokenType {
+  ERC20
+  ERC721
+  ERC1155
+}
+
+model StripeConnect {
+  id                  String              @id @default(cuid())
+  creatorId           String              @unique
+  stripeAccountId     String              @unique
+  status              StripeConnectStatus @default(pending)
+  chargesEnabled      Boolean             @default(false)
+  payoutsEnabled      Boolean             @default(false)
+  detailsSubmitted    Boolean             @default(false)
+  createdAt           DateTime            @default(now())
+  updatedAt           DateTime            @updatedAt
+
+  creator User @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+}
+
+enum StripeConnectStatus {
+  pending
+  active
+  restricted
+  disabled
 }
