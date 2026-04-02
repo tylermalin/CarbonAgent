@@ -1,0 +1,6 @@
+{
+  "installCommand": "cd ../.. && npx pnpm@9 install",
+  "buildCommand": "cd ../.. && npx pnpm@9 -F @ownedit/web build",
+  "outputDirectory": ".next",
+  "framework": "nextjs"
+}
