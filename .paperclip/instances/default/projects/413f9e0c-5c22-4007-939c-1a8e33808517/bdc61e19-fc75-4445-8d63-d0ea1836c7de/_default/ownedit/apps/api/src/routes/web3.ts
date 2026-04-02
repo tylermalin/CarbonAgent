@@ -3,6 +3,7 @@ import { z } from "zod";
 import { ethers } from "ethers";
 import { randomBytes } from "crypto";
 import { prisma } from "../lib/prisma";
+import CreatorStoreFactoryArtifact from "../../../../packages/contracts/artifacts/CreatorStoreFactory.json";
 
 // ─── Chain registry ───────────────────────────────────────────────────────────
 
@@ -636,6 +637,213 @@ export const web3Routes: FastifyPluginAsync = async (app) => {
     });
 
     return reply.status(201).send({ data: attestation });
+  });
+
+  // ── CreatorStore factory deployment ──────────────────────────────────────
+
+  /**
+   * POST /api/web3/deploy-store
+   * Deploy a per-creator CreatorStore clone via the factory contract on Base Sepolia.
+   * The backend deployer wallet covers gas; the resulting store address is saved to
+   * the creator's profile in the DB.
+   *
+   * Body: { chainId?: number }  (defaults to Base Sepolia 84532)
+   */
+  app.post("/deploy-store", { onRequest: [app.authenticate] }, async (req, reply) => {
+    const userId = (req.user as { sub: string }).sub;
+
+    const schema = z.object({
+      chainId: z.number().int().positive().optional().default(84532),
+    });
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) {
+      return reply.status(400).send({ error: "VALIDATION_ERROR", message: parsed.error.message });
+    }
+
+    const chainId = parsed.data.chainId;
+
+    if (!CHAINS[chainId]) {
+      return reply.status(400).send({ error: "UNSUPPORTED_CHAIN", message: `Chain ${chainId} is not supported.` });
+    }
+
+    // Resolve creator wallet address
+    const wallet = await prisma.walletConnection.findFirst({
+      where: { userId, chainId, isPrimary: true },
+    });
+    if (!wallet) {
+      return reply.status(400).send({
+        error: "NO_WALLET",
+        message: `No primary wallet connected for chain ${chainId}. Connect a wallet first via /api/auth/wallet/connect.`,
+      });
+    }
+
+    // Check if a store is already deployed for this creator
+    const profile = await prisma.creatorProfile.findUnique({ where: { userId } });
+    if (profile?.onChainStoreAddress) {
+      return reply.status(409).send({
+        error: "STORE_EXISTS",
+        message: "A store is already deployed for this creator.",
+        data: { storeAddress: profile.onChainStoreAddress, chainId: profile.storeChainId },
+      });
+    }
+
+    const deployerKey = process.env.DEPLOYER_PRIVATE_KEY;
+    const factoryAddress = process.env.CREATOR_STORE_FACTORY_ADDRESS;
+
+    if (!deployerKey || !factoryAddress) {
+      app.log.error("DEPLOYER_PRIVATE_KEY or CREATOR_STORE_FACTORY_ADDRESS not configured");
+      return reply.status(503).send({
+        error: "SERVICE_UNAVAILABLE",
+        message: "Store deployment is not configured on this server.",
+      });
+    }
+
+    try {
+      const provider = getProvider(chainId);
+      const deployer = new ethers.Wallet(deployerKey, provider);
+      const factory = new ethers.Contract(factoryAddress, CreatorStoreFactoryArtifact.abi, deployer);
+
+      app.log.info({ creator: wallet.address, chainId }, "Deploying CreatorStore clone via factory");
+
+      const tx = await (factory["deployStore(address)"] as ethers.ContractFunction)(wallet.address);
+      const receipt = await tx.wait(1);
+
+      // Parse the StoreDeployed event
+      const event = receipt.logs
+        .map((log: { topics: string[]; data: string }) => {
+          try {
+            return factory.interface.parseLog(log);
+          } catch {
+            return null;
+          }
+        })
+        .find((e: { name: string } | null) => e?.name === "StoreDeployed");
+
+      const storeAddress: string = event?.args?.store ?? ethers.getAddress(receipt.logs[0]?.address ?? "0x0");
+
+      // Persist store address on creator profile
+      await prisma.creatorProfile.upsert({
+        where: { userId },
+        create: {
+          userId,
+          onChainStoreAddress: storeAddress.toLowerCase(),
+          storeChainId: chainId,
+          storeDeployedAt: new Date(),
+        },
+        update: {
+          onChainStoreAddress: storeAddress.toLowerCase(),
+          storeChainId: chainId,
+          storeDeployedAt: new Date(),
+        },
+      });
+
+      const explorer = CHAINS[chainId]?.blockExplorer;
+
+      return reply.status(201).send({
+        data: {
+          storeAddress,
+          chainId,
+          txHash: receipt.hash,
+          explorerUrl: explorer ? `${explorer}/address/${storeAddress}` : null,
+        },
+      });
+    } catch (err) {
+      app.log.error(err, "CreatorStore deployment failed");
+      return reply.status(502).send({ error: "DEPLOY_FAILED", message: "Store deployment failed. Check server logs." });
+    }
+  });
+
+  /**
+   * GET /api/web3/store/me
+   * Return the authenticated creator's deployed store address (if any).
+   */
+  app.get("/store/me", { onRequest: [app.authenticate] }, async (req, reply) => {
+    const userId = (req.user as { sub: string }).sub;
+    const profile = await prisma.creatorProfile.findUnique({
+      where: { userId },
+      select: { onChainStoreAddress: true, storeChainId: true, storeDeployedAt: true },
+    });
+    if (!profile?.onChainStoreAddress) {
+      return reply.send({ data: null });
+    }
+    const explorer = profile.storeChainId ? CHAINS[profile.storeChainId]?.blockExplorer : null;
+    return reply.send({
+      data: {
+        storeAddress: profile.onChainStoreAddress,
+        chainId: profile.storeChainId,
+        storeDeployedAt: profile.storeDeployedAt,
+        explorerUrl: explorer ? `${explorer}/address/${profile.onChainStoreAddress}` : null,
+      },
+    });
+  });
+
+  // ── IPFS upload ───────────────────────────────────────────────────────────
+
+  /**
+   * POST /api/web3/upload/ipfs
+   * Pin arbitrary JSON metadata to IPFS via Pinata and return the CID.
+   * Typically used to store product/NFT metadata before calling CreatorStore on-chain.
+   *
+   * Body: { metadata: Record<string, unknown>; name?: string }
+   */
+  app.post("/upload/ipfs", { onRequest: [app.authenticate] }, async (req, reply) => {
+    const schema = z.object({
+      metadata: z.record(z.unknown()),
+      name: z.string().max(256).optional().default("ownedit-metadata"),
+    });
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) {
+      return reply.status(400).send({ error: "VALIDATION_ERROR", message: parsed.error.message });
+    }
+
+    const pinataJwt = process.env.PINATA_JWT;
+    if (!pinataJwt) {
+      return reply.status(503).send({
+        error: "SERVICE_UNAVAILABLE",
+        message: "IPFS pinning is not configured on this server (missing PINATA_JWT).",
+      });
+    }
+
+    const { metadata, name } = parsed.data;
+
+    try {
+      const pinataRes = await fetch("https://api.pinata.cloud/pinning/pinJSONToIPFS", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${pinataJwt}`,
+        },
+        body: JSON.stringify({
+          pinataContent: metadata,
+          pinataMetadata: { name },
+          pinataOptions: { cidVersion: 1 },
+        }),
+      });
+
+      if (!pinataRes.ok) {
+        const errBody = await pinataRes.text();
+        app.log.error({ status: pinataRes.status, body: errBody }, "Pinata upload failed");
+        return reply.status(502).send({ error: "IPFS_UPLOAD_FAILED", message: "Could not pin metadata to IPFS." });
+      }
+
+      const { IpfsHash: cid, PinSize: size } = (await pinataRes.json()) as {
+        IpfsHash: string;
+        PinSize: number;
+        Timestamp: string;
+      };
+
+      return reply.status(201).send({
+        data: {
+          cid,
+          uri: `ipfs://${cid}`,
+          gatewayUrl: `https://gateway.pinata.cloud/ipfs/${cid}`,
+          size,
+        },
+      });
+    } catch (err) {
+      app.log.error(err, "IPFS upload error");
+      return reply.status(502).send({ error: "IPFS_UPLOAD_FAILED", message: "Unexpected error during IPFS upload." });
+    }
   });
 
   /**

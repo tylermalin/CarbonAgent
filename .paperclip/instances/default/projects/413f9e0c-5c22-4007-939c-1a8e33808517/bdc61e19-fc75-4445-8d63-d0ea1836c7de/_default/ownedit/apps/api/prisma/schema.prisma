@@ -63,6 +63,9 @@ model CreatorProfile {
   isVerified           Boolean  @default(false)
   onChainProfileAddress String?
   ensName              String?  @unique
+  onChainStoreAddress  String?
+  storeChainId         Int?
+  storeDeployedAt      DateTime?
   createdAt            DateTime @default(now())
   updatedAt            DateTime @updatedAt
 
@@ -71,6 +74,7 @@ model CreatorProfile {
   @@index([userId])
   @@index([customDomain])
   @@index([ensName])
+  @@index([onChainStoreAddress])
 }
 
 model OAuthAccount {

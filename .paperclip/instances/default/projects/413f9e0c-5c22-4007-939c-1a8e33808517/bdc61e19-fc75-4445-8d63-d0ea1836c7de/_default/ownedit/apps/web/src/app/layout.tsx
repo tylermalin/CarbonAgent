@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import "./globals.css";
 
+const APP_URL = process.env.NEXT_PUBLIC_APP_URL ?? "https://ownedit.xyz";
+
 export const metadata: Metadata = {
   title: {
     default: "OwnedIt — Own Your Audience",
@@ -18,6 +20,19 @@ export const metadata: Metadata = {
   twitter: {
     card: "summary_large_image",
     title: "OwnedIt — Own Your Audience",
+  },
+  // Farcaster miniapp (fc:miniapp) meta tags
+  // https://docs.farcaster.xyz/developers/frames/v2/spec#miniapp
+  other: {
+    "fc:miniapp": JSON.stringify({
+      version: "next",
+      name: "OwnedIt",
+      iconUrl: `${APP_URL}/icon-512.png`,
+      splashImageUrl: `${APP_URL}/splash.png`,
+      splashBackgroundColor: "#0a0a0a",
+      homeUrl: APP_URL,
+      webhookUrl: `${APP_URL}/api/farcaster/webhook`,
+    }),
   },
 };
 
